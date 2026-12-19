@@ -22,11 +22,15 @@ except ImportError:
     from collections import Iterable as iterable
 
 import numbers
+import re
 import logging
 from xml.dom.minidom import parseString
 
 
 LOG = logging.getLogger("dicttoxml")
+
+# XML 1.0 permits tab, LF and CR among the C0 controls.
+_INVALID_XML_CHAR = re.compile('[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]')
 
 # python 3 doesn't have a unicode type
 try:
@@ -469,6 +473,11 @@ def dicttoxml(
     else:
         addline(convert(obj, ids, attr_type, item_func, cdata, parent=''))
 
+    xml = ''.join(output)
+    invalid = _INVALID_XML_CHAR.search(xml)
+    if invalid:
+        raise ValueError('Character U+%04X is not allowed in XML 1.0' %
+                         ord(invalid.group()))
     if return_bytes == False:
-        return ''.join(output)
-    return ''.join(output).encode('utf-8')
+        return xml
+    return xml.encode('utf-8')
